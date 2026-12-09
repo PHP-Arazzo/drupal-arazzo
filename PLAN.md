@@ -95,17 +95,24 @@ persists state across "requests" (simulate by reloading container).
 
 ## Phase 4 — Drush CLI
 
-- [ ] `module/src/Commands/` (Drush 13 annotated commands or `drush.services.yml`
-      depending on Drush version on target sites — decide at implementation;
-      Drush 13+ uses attributes).
-- [ ] Commands delegate to `CliRunner` + `DocumentLoader` + renderers:
-      `arazzo:run`, `arazzo:validate`, `arazzo:list-workflows`,
-      `arazzo:explain`, `arazzo:render` (markdown|mermaid).
-- [ ] Input parsing parity with core CLI flags (`--workflow`, `--input` JSON,
-      `--format`).
+- [x] `module/src/Commands/` — Drush 13 native Symfony commands
+      (`#[AsCommand]` + `AutowireTrait`, auto-discovered from
+      `src/Commands/`; `drush/drush:^13` added to require-dev).
+- [x] Commands delegate to the upstream core Symfony command classes
+      (`Alama\Arazzo\Cli\Console\Command\*`) via `ArrayInput` — NOT
+      `CliRunner` (upstream `run` uses sync `Runner`/`RunExecutor`;
+      `CliRunner` is `@internal` and can't be wired externally). See
+      SPEC.md correction.
+- [x] Input parity: all core flags redeclared in `configure()` and
+      forwarded (`--workflow`, `--input`, `--format`, rate-limit set,
+      validate severity/config rules, etc.).
+- [x] `Alama\Arazzo\ArazzoFactory` + `AsyncRunnerInterface` service
+      aliases added for `AutowireTrait` FQCN resolution.
 
-Verify: `drush arazzo:validate` + `arazzo:list-workflows` against a conformance
-fixture; `arazzo:run` executes a simple HTTP workflow end-to-end on test site.
+Verify: smoke-tested all 5 commands against upstream fixtures with a real
+`ArazzoFactory` — list/explain/render/validate pass; `arazzo:run` executed
+a live HTTP workflow end-to-end (local PHP server + OpenAPI fixture),
+exit 0. Full `drush` invocation deferred to kernel tests (Phase 5).
 
 ## Phase 5 — Hardening
 

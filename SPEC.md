@@ -111,15 +111,25 @@ versioned, exportable, matches "document registry" semantics.
 
 ## CLI port (shared pattern)
 
-Core CLI (`php-arazzo/arazzo-cli`) is already port-friendly:
-`Alama\Arazzo\Cli\Console\Cli\CliRunner` accepts `ExecutionStoreInterface` +
-`DefinitionStoreInterface` + executors and drives `AsyncRunner` in-process via
-`SyncQueueDriver`. `CliExecutionStore`, `DocumentLoader`, and renderers
-(`MarkdownRenderer`, `MermaidRenderer`) are reusable. Only the Symfony Console
-command classes are framework-bound.
+Core CLI (`php-arazzo/arazzo-cli`) command classes
+(`Alama\Arazzo\Cli\Console\Command\*`) are plain Symfony Console commands
+whose only framework coupling is constructor-injected `?ArazzoFactory` —
+they are directly reusable. `DocumentLoader`, `RunExecutor`,
+`ValidateConfigLoader`, `DependencyGraph`, and the renderers are likewise
+framework-agnostic.
 
-Pattern for every bridge: thin native commands that bootstrap the framework
-container, resolve wired stores/factory, delegate to `CliRunner` + renderers.
+Correction to earlier draft: upstream `arazzo run` does NOT use
+`CliRunner` — it delegates to `RunExecutor`, which drives the synchronous
+`Runner` (`ArazzoFactory::runner()`). `CliRunner` is `@internal` and only
+exercised by upstream parity tests; it also cannot be wired externally
+because protocol executors are only reachable through `ArazzoFactory`'s
+private `bindings()`.
+
+Pattern for every bridge: thin native commands that redeclare the core
+command's arguments/options in `configure()`, then delegate by running the
+core command instance with an `ArrayInput` built from the parsed input and
+the pass-through Symfony output. Full flag/behavior parity, ~60 lines per
+command.
 
 ### Drush commands (Drupal V1)
 
@@ -133,9 +143,10 @@ Mirror all five core CLI commands:
 | `drush arazzo:explain <file> --workflow=<id>` | `arazzo explain` |
 | `drush arazzo:render <file> --workflow=<id> --format=markdown|mermaid` | `arazzo render` |
 
-`arazzo:run` executes in-process via `CliRunner` (sync queue, blocks until
-completion or suspension) — parity with core CLI semantics. Durable dispatch
-already exists via the queue driver for long-running flows.
+`arazzo:run` executes in-process via the same `RunExecutor`/sync `Runner`
+path as upstream `arazzo run` — identical semantics including rate-limit
+and `--step`/`--no-deps`/`--parallel` flags. Durable dispatch already
+exists via the queue driver for long-running flows.
 
 ### Laravel follow-up (out of scope here)
 
