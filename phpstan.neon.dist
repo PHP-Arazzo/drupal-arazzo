@@ -1,0 +1,9 @@
+parameters:
+    level: 8
+    paths:
+        - src
+        - module/src
+        - tests
+    bootstrapFiles:
+        - vendor/autoload.php
+    treatPhpDocTypesAsCertain: false

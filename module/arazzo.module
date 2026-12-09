@@ -50,7 +50,7 @@ function arazzo_schema(): array {
   $schema['arazzo_executions'] = [
     'description' => 'Durable registry of Arazzo workflow executions.',
     'fields' => [
-      'execution_id' => [
+      'id' => [
         'type' => 'varchar',
         'length' => 64,
         'not null' => TRUE,
@@ -83,6 +83,12 @@ function arazzo_schema(): array {
         'not null' => TRUE,
         'description' => 'Unix timestamp of creation.',
       ],
+      'updated_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp of last update.',
+      ],
       'completed_at' => [
         'type' => 'int',
         'size' => 'big',
@@ -90,7 +96,7 @@ function arazzo_schema(): array {
         'description' => 'Unix timestamp of completion, NULL while running.',
       ],
     ],
-    'primary key' => ['execution_id'],
+    'primary key' => ['id'],
     'indexes' => [
       'definition_id' => ['definition_id'],
       'status' => ['status'],
@@ -175,12 +181,6 @@ function arazzo_schema(): array {
         'size' => 'big',
         'not null' => FALSE,
         'description' => 'Unix timestamp after which the correlation expires.',
-      ],
-      'consumed_at' => [
-        'type' => 'int',
-        'size' => 'big',
-        'not null' => FALSE,
-        'description' => 'Unix timestamp when the correlation was consumed.',
       ],
       'created_at' => [
         'type' => 'int',

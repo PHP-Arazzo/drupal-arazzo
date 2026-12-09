@@ -43,31 +43,36 @@ Verify: `drush en arazzo` on a D11.1 test site → tables + config entity type e
 Each adapter behind a small internal wrapper contract so tests need no Drupal
 bootstrap. Namespace `PHPArazzo\Drupal\`.
 
-- [ ] `Persistence/DrupalDefinitionStore.php` — implements
+- [x] `Persistence/DrupalDefinitionStore.php` — implements
       `Alama\Arazzo\Runner\DefinitionStoreInterface`; reads/writes
-      `arazzo_definition` config entities; content-hash dedupe like Laravel's.
-- [ ] `Persistence/DrupalExecutionStore.php` — implements
+      `arazzo_definition` config entities; deterministic `def_<sha256>` IDs
+      give dedupe without a field-queryable index (config entities are not
+      field-queryable).
+- [x] `Persistence/DrupalExecutionStore.php` — implements
       `Alama\Arazzo\Runner\ExecutionStoreInterface` (state + registry +
-      correlations + event ledger in one class, mirroring Laravel's composite).
-- [ ] `Persistence/DrupalStateStore.php` — implements
+      correlations, mirroring Laravel's composite).
+- [x] `Persistence/DrupalStateStore.php` — implements
       `Alama\Arazzo\Runtime\State\Interfaces\StateStoreInterface`;
-      TTL via `expires_at`, default 86400s.
-- [ ] `Persistence/DrupalPendingCorrelationRegistry.php` — implements
-      `Alama\Arazzo\Contracts\Interfaces\PendingCorrelationRegistryInterface`
-      (cheap; same table, keeps webhook path ready for V2).
-- [ ] `Queue/DrupalQueueDriver.php` — implements `QueueDriverInterface`;
-      `delaySeconds > 0` → `arazzo_delayed_jobs` row; `0` → Drupal queue
-      `arazzo_async` directly.
-- [ ] `Queue/DelayedJobPromoter.php` — cron logic: due rows → queue, delete.
-- [ ] `Lock/DrupalLockManager.php` — implements `LockStrategyInterface` +
-      `LockManagerInterface`; lease via `arazzo_locks` (`owner_token` random,
-      `expires_at`); `acquire` blocks up to 5s like Laravel adapter.
-- [ ] `State/` GC + lock sweeper (cron-callable classes).
-- [ ] `Support/DatabaseConnection`, `Support/QueueApi`, `Support/Time` —
-      thin wrappers = the injectable seams for unit tests.
+      TTL via `expires_at`, expired rows read as absent.
+- [x] `Persistence/DrupalPendingCorrelationRegistry.php` — implements
+      `Alama\Arazzo\Contracts\Interfaces\PendingCorrelationRegistryInterface`.
+- [x] `Queue/DrupalQueueDriver.php` — implements `QueueDriverInterface`;
+      `delaySeconds > 0` → `arazzo_delayed_jobs` row; `0` → Drupal queue.
+- [x] `Queue/DelayedJobPromoter.php` — cron logic: due rows → queue, delete
+      (push-then-delete = at-least-once).
+- [x] `Lock/DrupalLockManager.php` — implements `LockStrategyInterface` +
+      `LockManagerInterface`; lease via UPDATE-expired-then-INSERT-OR-IGNORE,
+      owner token, `acquire` blocks 5s like Laravel adapter.
+- [x] `Queue/GarbageCollector.php` — GC expired state, stale locks,
+      expired correlations.
+- [x] `Persistence/DrupalEventLedger.php` — append-only `arazzo_events` writer.
+- [x] `Support/Database/ArazzoDatabase` + `DrupalDatabase`,
+      `Support/Queue/ArazzoQueue` + `DrupalQueue`,
+      `Support/Clock/DrupalClock` (PSR-20 over `datetime.time`) —
+      the injectable seams; adapters depend only on these + PSR interfaces.
 
-Verify: `vendor/bin/phpunit` — unit tests per adapter against sqlite/in-memory
-fakes of the wrappers.
+Verify: `vendor/bin/phpunit` — 25 tests green; `vendor/bin/phpstan analyse`
+level 8 clean.
 
 ## Phase 3 — Wiring
 
