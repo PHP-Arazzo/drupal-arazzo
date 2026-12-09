@@ -23,14 +23,17 @@ Verify: `composer validate`, `composer install` resolves all `php-arazzo/*`.
 
 ## Phase 1 — Schema + module skeleton
 
-- [ ] `module/src/Install/Schema.php` or update hooks creating the six tables:
+- [x] `module/src/Install/Schema.php` or update hooks creating the six tables:
       `arazzo_execution_state`, `arazzo_executions`, `arazzo_events`,
       `arazzo_pending_correlations`, `arazzo_delayed_jobs`, `arazzo_locks`.
-- [ ] Config entity type `arazzo_definition` (`config/schema`, entity annotation,
+      → implemented as `hook_schema()` in `arazzo.module`.
+- [x] Config entity type `arazzo_definition` (`config/schema`, entity annotation,
       `DocumentIdentity`, `ContentHash`, `RawDocument` fields).
-- [ ] `arazzo.services.yml` — service definitions (filled in Phase 3).
-- [ ] `arazzo.routing.yml` placeholder (empty until V2 endpoints).
-- [ ] `hook_install`/`hook_uninstall`: create/drop tables, delete config entities.
+      → `Drupal\arazzo\Entity\ArazzoDefinition` + `arazzo.schema.yml`.
+- [x] `arazzo.services.yml` — service definitions (filled in Phase 3).
+- [x] `arazzo.routing.yml` placeholder (empty until V2 endpoints).
+- [x] `hook_install`/`hook_uninstall`: create/drop tables, delete config entities.
+      → `hook_schema()` covers create/drop automatically; no custom hooks needed.
 
 Verify: `drush en arazzo` on a D11.1 test site → tables + config entity type exist;
 `drush pmu arazzo` clean.

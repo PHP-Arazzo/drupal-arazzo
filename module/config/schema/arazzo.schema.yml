@@ -1,0 +1,59 @@
+arazzo_definition.arazzo_definition.*:
+  type: config_entity
+  label: 'Arazzo definition'
+  mapping:
+    id:
+      type: string
+      label: ID
+    uuid:
+      type: string
+      label: UUID
+    langcode:
+      type: string
+      label: Language code
+    status:
+      type: boolean
+      label: Enabled
+    dependencies:
+      type: sequence
+      label: Dependencies
+      sequence:
+        type: config_dependencies
+    third_party_settings:
+      type: sequence
+      label: 'Third party settings'
+      sequence:
+        type: arazzo_third_party_settings
+    label:
+      type: label
+      label: Name
+    document_identity:
+      type: string
+      label: 'Document identity'
+    content_hash:
+      type: string
+      label: 'Content hash'
+    raw_document:
+      type: text
+      label: 'Raw document'
+
+arazzo_third_party_settings:
+  type: config_object
+  label: 'Arazzo third party settings'
+  mapping:
+    langcode:
+      type: string
+
+arazzo.settings:
+  type: config_object
+  label: 'Arazzo settings'
+  mapping:
+    state_ttl:
+      type: integer
+      label: 'Hot state TTL (seconds)'
+    delayed_job_batch_size:
+      type: integer
+      label: 'Delayed jobs promoted per cron run'
+    cron_batch_size:
+      type: integer
+      label: 'Queue items processed per cron run'

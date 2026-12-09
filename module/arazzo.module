@@ -1,0 +1,277 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * @file
+ * Install, update, and runtime hooks for the Arazzo module.
+ */
+
+/**
+ * Implements hook_schema().
+ */
+function arazzo_schema(): array {
+  $schema = [];
+
+  $schema['arazzo_execution_state'] = [
+    'description' => 'Hot Arazzo execution state with TTL. One row per execution.',
+    'fields' => [
+      'execution_id' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'description' => 'Arazzo execution ID.',
+      ],
+      'state' => [
+        'type' => 'blob',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Serialized workflow state payload.',
+      ],
+      'expires_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp after which the row is garbage-collected.',
+      ],
+      'updated_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp of last write.',
+      ],
+    ],
+    'primary key' => ['execution_id'],
+    'indexes' => [
+      'expires_at' => ['expires_at'],
+    ],
+  ];
+
+  $schema['arazzo_executions'] = [
+    'description' => 'Durable registry of Arazzo workflow executions.',
+    'fields' => [
+      'execution_id' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'description' => 'Arazzo execution ID.',
+      ],
+      'definition_id' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Arazzo definition (document) ID.',
+      ],
+      'workflow_id' => [
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Workflow ID within the Arazzo document.',
+      ],
+      'status' => [
+        'type' => 'varchar',
+        'length' => 32,
+        'not null' => TRUE,
+        'default' => 'pending',
+        'description' => 'Execution status (pending, running, completed, failed, suspended).',
+      ],
+      'created_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp of creation.',
+      ],
+      'completed_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => FALSE,
+        'description' => 'Unix timestamp of completion, NULL while running.',
+      ],
+    ],
+    'primary key' => ['execution_id'],
+    'indexes' => [
+      'definition_id' => ['definition_id'],
+      'status' => ['status'],
+    ],
+  ];
+
+  $schema['arazzo_events'] = [
+    'description' => 'Append-only event ledger per Arazzo execution.',
+    'fields' => [
+      'id' => [
+        'type' => 'serial',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Auto-increment event ID.',
+      ],
+      'execution_id' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Arazzo execution ID.',
+      ],
+      'event_type' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Event type (step.started, step.completed, ...).',
+      ],
+      'payload' => [
+        'type' => 'blob',
+        'size' => 'big',
+        'not null' => FALSE,
+        'description' => 'JSON-encoded event payload.',
+      ],
+      'created_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp of the event.',
+      ],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'execution_id' => ['execution_id'],
+      'execution_type' => ['execution_id', 'event_type'],
+    ],
+  ];
+
+  $schema['arazzo_pending_correlations'] = [
+    'description' => 'Pending AsyncAPI correlation IDs awaiting webhook resume.',
+    'fields' => [
+      'correlation_id' => [
+        'type' => 'varchar',
+        'length' => 128,
+        'not null' => TRUE,
+        'description' => 'Correlation ID supplied by the external event source.',
+      ],
+      'execution_id' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Suspended Arazzo execution ID.',
+      ],
+      'step_id' => [
+        'type' => 'varchar',
+        'length' => 255,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Suspended step ID.',
+      ],
+      'channel_path' => [
+        'type' => 'varchar',
+        'length' => 1024,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'AsyncAPI channel path the correlation applies to.',
+      ],
+      'expires_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => FALSE,
+        'description' => 'Unix timestamp after which the correlation expires.',
+      ],
+      'consumed_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => FALSE,
+        'description' => 'Unix timestamp when the correlation was consumed.',
+      ],
+      'created_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp of creation.',
+      ],
+    ],
+    'primary key' => ['correlation_id'],
+    'indexes' => [
+      'execution_id' => ['execution_id'],
+      'expires_at' => ['expires_at'],
+    ],
+  ];
+
+  $schema['arazzo_delayed_jobs'] = [
+    'description' => 'Delayed Arazzo queue jobs promoted to the Drupal queue by cron.',
+    'fields' => [
+      'id' => [
+        'type' => 'serial',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Auto-increment job ID.',
+      ],
+      'queue_name' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => 'arazzo_async',
+        'description' => 'Target Drupal queue name.',
+      ],
+      'payload' => [
+        'type' => 'blob',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Serialized job payload.',
+      ],
+      'run_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp at which the job becomes due.',
+      ],
+      'attempts' => [
+        'type' => 'int',
+        'size' => 'small',
+        'not null' => TRUE,
+        'default' => 0,
+        'description' => 'Number of promotion attempts.',
+      ],
+      'created_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp of creation.',
+      ],
+    ],
+    'primary key' => ['id'],
+    'indexes' => [
+      'due' => ['queue_name', 'run_at'],
+    ],
+  ];
+
+  $schema['arazzo_locks'] = [
+    'description' => 'Distributed lease locks for Arazzo executions.',
+    'fields' => [
+      'name' => [
+        'type' => 'varchar',
+        'length' => 128,
+        'not null' => TRUE,
+        'description' => 'Lock key.',
+      ],
+      'owner_token' => [
+        'type' => 'varchar',
+        'length' => 64,
+        'not null' => TRUE,
+        'default' => '',
+        'description' => 'Random token identifying the lock owner.',
+      ],
+      'expires_at' => [
+        'type' => 'int',
+        'size' => 'big',
+        'not null' => TRUE,
+        'description' => 'Unix timestamp at which the lease expires.',
+      ],
+    ],
+    'primary key' => ['name'],
+    'indexes' => [
+      'expires_at' => ['expires_at'],
+    ],
+  ];
+
+  return $schema;
+}

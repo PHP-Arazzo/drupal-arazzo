@@ -1,0 +1,3 @@
+services:
+  # Port bindings and the Arazzo factory are registered in Phase 3 of PLAN.md.
+  # Keep this file present so the module's service container extension loads.
