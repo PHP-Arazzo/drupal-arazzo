@@ -37,19 +37,42 @@ use Psr\Http\Message\UriFactoryInterface;
  * protocol plugin discovery) but with injectable transport so tests and
  * sites can substitute implementations.
  */
-final class ArazzoWiring
-{
+final class ArazzoWiring {
+
   /**
+   * Discovers protocol extension plugins via the AsProtocolPlugin attribute.
+   *
    * @return list<ProtocolExtensionInterface>
+   *   Discovered protocol extensions.
    */
-  private static function protocolExtensions(): array
-  {
+  private static function protocolExtensions(): array {
     return array_values(array_filter(
       PluginDiscovery::instantiate(AsProtocolPlugin::class),
       static fn (object $plugin): bool => $plugin instanceof ProtocolExtensionInterface,
     ));
   }
 
+  /**
+   * Builds the ArazzoFactory composition root.
+   *
+   * Mirrors {@see \Alama\Arazzo\Arazzo::make()} — Guzzle-based PSR transport
+   * plus attribute-discovered protocol extensions — with injectable
+   * transport services so tests and sites can substitute implementations.
+   *
+   * @param \Psr\Http\Client\ClientInterface $httpClient
+   *   PSR-18 HTTP client.
+   * @param \Psr\Http\Message\RequestFactoryInterface $requestFactory
+   *   PSR-17 request factory.
+   * @param \Psr\Http\Message\StreamFactoryInterface $streamFactory
+   *   PSR-17 stream factory.
+   * @param \Psr\Http\Message\UriFactoryInterface $uriFactory
+   *   PSR-17 URI factory.
+   * @param \Alama\Arazzo\Contracts\Interfaces\PendingCorrelationRegistryInterface|null $correlations
+   *   Pending correlation registry, or NULL to disable.
+   *
+   * @return \Alama\Arazzo\ArazzoFactory
+   *   Configured factory instance.
+   */
   public static function arazzoFactory(
     ClientInterface $httpClient,
     RequestFactoryInterface $requestFactory,
@@ -71,6 +94,25 @@ final class ArazzoWiring
     );
   }
 
+  /**
+   * Builds the durable AsyncRunner on top of the wired ports.
+   *
+   * @param \Alama\Arazzo\ArazzoFactory $factory
+   *   Composition root providing document/expression/executors.
+   * @param \Alama\Arazzo\Runner\ExecutionStoreInterface $store
+   *   Durable execution store.
+   * @param \Alama\Arazzo\Runner\DefinitionStoreInterface $definitions
+   *   Definition store.
+   * @param \Alama\Arazzo\Contracts\Interfaces\QueueDriverInterface $queueDriver
+   *   Queue driver for step dispatch.
+   * @param \Alama\Arazzo\Contracts\Interfaces\LockManagerInterface $lockManager
+   *   Lease lock manager.
+   * @param \Psr\EventDispatcher\EventDispatcherInterface $dispatcher
+   *   PSR-14 event dispatcher.
+   *
+   * @return \Alama\Arazzo\Runner\AsyncRunner
+   *   Configured async runner.
+   */
   public static function asyncRunner(
     ArazzoFactory $factory,
     ExecutionStoreInterface $store,
@@ -87,6 +129,19 @@ final class ArazzoWiring
       ->withEventDispatcher($dispatcher);
   }
 
+  /**
+   * Builds the TTL-aware hot state store.
+   *
+   * @param \PHPArazzo\Drupal\Support\Database\ArazzoDatabase $db
+   *   Database seam.
+   * @param \Psr\Clock\ClockInterface $clock
+   *   Clock.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   Config factory (reads arazzo.settings state_ttl).
+   *
+   * @return \PHPArazzo\Drupal\Persistence\DrupalStateStore
+   *   State store instance.
+   */
   public static function stateStore(
     ArazzoDatabase $db,
     ClockInterface $clock,
@@ -95,6 +150,19 @@ final class ArazzoWiring
     return new DrupalStateStore($db, $clock, self::stateTtl($configFactory));
   }
 
+  /**
+   * Builds the durable execution store.
+   *
+   * @param \PHPArazzo\Drupal\Support\Database\ArazzoDatabase $db
+   *   Database seam.
+   * @param \Psr\Clock\ClockInterface $clock
+   *   Clock.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   Config factory (reads arazzo.settings state_ttl).
+   *
+   * @return \PHPArazzo\Drupal\Persistence\DrupalExecutionStore
+   *   Execution store instance.
+   */
   public static function executionStore(
     ArazzoDatabase $db,
     ClockInterface $clock,
@@ -103,11 +171,32 @@ final class ArazzoWiring
     return new DrupalExecutionStore($db, $clock, self::stateTtl($configFactory));
   }
 
-  private static function stateTtl(ConfigFactoryInterface $configFactory): int
-  {
+  /**
+   * Reads the configured state TTL in seconds.
+   *
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   Config factory.
+   *
+   * @return int
+   *   TTL seconds (default 86400).
+   */
+  private static function stateTtl(ConfigFactoryInterface $configFactory): int {
     return (int) ($configFactory->get('arazzo.settings')->get('state_ttl') ?: 86400);
   }
 
+  /**
+   * Builds the arazzo_async queue worker.
+   *
+   * @param \Alama\Arazzo\Runner\AsyncRunnerInterface $runner
+   *   Runner that executes claimed jobs.
+   * @param \Drupal\Core\Queue\QueueFactory $queueFactory
+   *   Drupal queue factory.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $configFactory
+   *   Config factory (reads arazzo.settings cron_batch_size).
+   *
+   * @return \Drupal\arazzo\Queue\ArazzoQueueWorker
+   *   Queue worker instance.
+   */
   public static function queueWorker(
     AsyncRunnerInterface $runner,
     QueueFactory $queueFactory,
@@ -117,4 +206,5 @@ final class ArazzoWiring
 
     return new ArazzoQueueWorker($runner, $queueFactory->get('arazzo_async'), $batchSize);
   }
+
 }

@@ -19,8 +19,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Delegates to the upstream `arazzo render` Symfony command.
  */
 #[AsCommand(name: 'arazzo:render', description: 'Render an Arazzo document as Markdown docs or a Mermaid flowchart')]
-final class RenderCommand extends ArazzoCommand
-{
+final class RenderCommand extends ArazzoCommand {
   use AutowireTrait;
 
   public function __construct(
@@ -29,8 +28,10 @@ final class RenderCommand extends ArazzoCommand
     parent::__construct();
   }
 
-  protected function configure(): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  protected function configure(): void {
     $this
       ->addArgument('file', InputArgument::REQUIRED, 'Path to an Arazzo YAML/JSON document')
       ->addOption('format', 'f', InputOption::VALUE_REQUIRED, 'Output format: markdown or mermaid', 'markdown')
@@ -38,8 +39,10 @@ final class RenderCommand extends ArazzoCommand
       ->addOption('output', 'o', InputOption::VALUE_REQUIRED, 'Write to file instead of stdout');
   }
 
-  protected function execute(InputInterface $input, OutputInterface $output): int
-  {
+  /**
+   * {@inheritdoc}
+   */
+  protected function execute(InputInterface $input, OutputInterface $output): int {
     $params = ['file' => (string) $input->getArgument('file')];
     $this->forwardOption($input, $params, 'format');
     $this->forwardOption($input, $params, 'workflow');
@@ -47,4 +50,5 @@ final class RenderCommand extends ArazzoCommand
 
     return $this->delegate(new CoreRenderCommand($this->arazzo), $params, $output);
   }
+
 }

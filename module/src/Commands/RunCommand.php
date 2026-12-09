@@ -21,8 +21,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * CLI including rate-limit and step-selection flags.
  */
 #[AsCommand(name: 'arazzo:run', description: 'Execute a workflow from an Arazzo document')]
-final class RunCommand extends ArazzoCommand
-{
+final class RunCommand extends ArazzoCommand {
   use AutowireTrait;
 
   public function __construct(
@@ -31,24 +30,28 @@ final class RunCommand extends ArazzoCommand
     parent::__construct();
   }
 
-  protected function configure(): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  protected function configure(): void {
     $this
       ->addArgument('file', InputArgument::REQUIRED, 'Path to an Arazzo YAML/JSON document')
       ->addOption('workflow', 'w', InputOption::VALUE_REQUIRED, 'workflowId to run (defaults to the first workflow)')
       ->addOption('step', 's', InputOption::VALUE_REQUIRED, 'Target stepId to execute (with transitive dependencies)')
-      ->addOption('no-deps', null, InputOption::VALUE_NONE, 'Execute only the target step, skipping upstream dependencies')
-      ->addOption('parallel', null, InputOption::VALUE_NONE, 'Execute independent steps in parallel')
+      ->addOption('no-deps', NULL, InputOption::VALUE_NONE, 'Execute only the target step, skipping upstream dependencies')
+      ->addOption('parallel', NULL, InputOption::VALUE_NONE, 'Execute independent steps in parallel')
       ->addOption('input', 'i', InputOption::VALUE_REQUIRED, 'Workflow inputs as inline JSON or @file.json')
-      ->addOption('rate-limit', null, InputOption::VALUE_REQUIRED, 'Outbound requests per second limit (e.g. 10)')
-      ->addOption('rate-burst', null, InputOption::VALUE_REQUIRED, 'Outbound rate limit burst capacity (default: 1)')
-      ->addOption('max-concurrency', null, InputOption::VALUE_REQUIRED, 'Max concurrent in-flight requests (default: 4)')
-      ->addOption('rate-limit-scope', null, InputOption::VALUE_REQUIRED, 'Rate limit scope: host or run (default: host)')
-      ->addOption('rate-limit-fail-fast', null, InputOption::VALUE_NONE, 'Fail fast with transport.rate_limited instead of waiting when rate limited');
+      ->addOption('rate-limit', NULL, InputOption::VALUE_REQUIRED, 'Outbound requests per second limit (e.g. 10)')
+      ->addOption('rate-burst', NULL, InputOption::VALUE_REQUIRED, 'Outbound rate limit burst capacity (default: 1)')
+      ->addOption('max-concurrency', NULL, InputOption::VALUE_REQUIRED, 'Max concurrent in-flight requests (default: 4)')
+      ->addOption('rate-limit-scope', NULL, InputOption::VALUE_REQUIRED, 'Rate limit scope: host or run (default: host)')
+      ->addOption('rate-limit-fail-fast', NULL, InputOption::VALUE_NONE, 'Fail fast with transport.rate_limited instead of waiting when rate limited');
   }
 
-  protected function execute(InputInterface $input, OutputInterface $output): int
-  {
+  /**
+   * {@inheritdoc}
+   */
+  protected function execute(InputInterface $input, OutputInterface $output): int {
     $params = ['file' => (string) $input->getArgument('file')];
     foreach ([
       'workflow', 'step', 'no-deps', 'parallel', 'input',
@@ -58,6 +61,7 @@ final class RunCommand extends ArazzoCommand
       $this->forwardOption($input, $params, $option);
     }
 
-    return $this->delegate(new CoreRunCommand(null, null, $this->arazzo), $params, $output);
+    return $this->delegate(new CoreRunCommand(NULL, NULL, $this->arazzo), $params, $output);
   }
+
 }

@@ -19,9 +19,12 @@ use Ramsey\Uuid\Uuid;
  *
  * @internal stays out of the advertised contract; not part of the public API surface
  */
-final class DrupalLockManager implements LockManagerInterface
-{
-  /** @var array<string, string> lock key => owner token held by this process */
+final class DrupalLockManager implements LockManagerInterface {
+  /**
+   * Lock key => owner token held by this process.
+   *
+   * @var array<string, string>
+   */
   private array $owned = [];
 
   private const BLOCK_TIMEOUT_SECONDS = 5;
@@ -33,8 +36,10 @@ final class DrupalLockManager implements LockManagerInterface
     private readonly ClockInterface $clock,
   ) {}
 
-  public function acquire(string $key, int $ttlSeconds, callable $callback): mixed
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function acquire(string $key, int $ttlSeconds, callable $callback): mixed {
     $deadline = microtime(TRUE) + self::BLOCK_TIMEOUT_SECONDS;
 
     while (!$this->tryAcquire($key, $ttlSeconds)) {
@@ -52,8 +57,10 @@ final class DrupalLockManager implements LockManagerInterface
     }
   }
 
-  public function tryAcquire(string $key, int $ttlSeconds): bool
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function tryAcquire(string $key, int $ttlSeconds): bool {
     $now = $this->now();
     $token = Uuid::uuid4()->toString();
     $expiresAt = $now + $ttlSeconds;
@@ -90,8 +97,10 @@ final class DrupalLockManager implements LockManagerInterface
     return FALSE;
   }
 
-  public function release(string $key): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function release(string $key): void {
     $token = $this->owned[$key] ?? NULL;
     unset($this->owned[$key]);
 
@@ -106,8 +115,14 @@ final class DrupalLockManager implements LockManagerInterface
     ]);
   }
 
-  private function now(): int
-  {
+  /**
+   * Returns the current Unix timestamp.
+   *
+   * @return int
+   *   Current time as Unix timestamp.
+   */
+  private function now(): int {
     return (int) $this->clock->now()->format('U');
   }
+
 }

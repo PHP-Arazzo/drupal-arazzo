@@ -11,14 +11,17 @@ use PHPArazzo\Drupal\Support\Database\ArazzoDatabase;
 use Psr\Clock\ClockInterface;
 
 /**
- * Durable execution store: hot state, execution lifecycle, and pending
- * correlations in custom Drupal tables. Mirrors the Laravel bridge's
- * DatabaseExecutionStore composite.
+ * Durable execution store: hot state, lifecycle, and pending correlations.
+ *
+ * Mirrors the Laravel bridge's DatabaseExecutionStore composite.
  *
  * @internal stays out of the advertised contract; not part of the public API surface
  */
-final class DrupalExecutionStore implements ExecutionStoreInterface
-{
+final class DrupalExecutionStore implements ExecutionStoreInterface {
+
+  /**
+   * Hot state store delegate.
+   */
   private readonly DrupalStateStore $state;
 
   public function __construct(
@@ -29,23 +32,31 @@ final class DrupalExecutionStore implements ExecutionStoreInterface
     $this->state = new DrupalStateStore($db, $clock, $stateTtlSeconds);
   }
 
-  public function saveState(string $executionId, array $state, ?int $ttlSeconds = NULL): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function saveState(string $executionId, array $state, ?int $ttlSeconds = NULL): void {
     $this->state->save($executionId, $state, $ttlSeconds);
   }
 
-  public function loadState(string $executionId): ?array
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function loadState(string $executionId): ?array {
     return $this->state->load($executionId);
   }
 
-  public function deleteState(string $executionId): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function deleteState(string $executionId): void {
     $this->state->delete($executionId);
   }
 
-  public function markStarted(string $executionId, string $definitionId, string $workflowId): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function markStarted(string $executionId, string $definitionId, string $workflowId): void {
     $this->db->insertOrIgnore('arazzo_executions', [
       'id' => $executionId,
       'definition_id' => $definitionId,
@@ -57,8 +68,10 @@ final class DrupalExecutionStore implements ExecutionStoreInterface
     ]);
   }
 
-  public function markCompleted(string $executionId, ExecutionStatus $status): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function markCompleted(string $executionId, ExecutionStatus $status): void {
     $this->db->update(
       'arazzo_executions',
       [
@@ -73,6 +86,9 @@ final class DrupalExecutionStore implements ExecutionStoreInterface
     );
   }
 
+  /**
+   * {@inheritdoc}
+   */
   public function saveCorrelation(
     string $correlationId,
     string $executionId,
@@ -90,8 +106,10 @@ final class DrupalExecutionStore implements ExecutionStoreInterface
     ]);
   }
 
-  public function findCorrelation(string $correlationId): ?PendingCorrelation
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function findCorrelation(string $correlationId): ?PendingCorrelation {
     $row = $this->db->selectOne('arazzo_pending_correlations', [
       'correlation_id' => $correlationId,
     ]);
@@ -110,22 +128,32 @@ final class DrupalExecutionStore implements ExecutionStoreInterface
     );
   }
 
-  public function consumeCorrelation(string $correlationId): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function consumeCorrelation(string $correlationId): void {
     $this->db->delete('arazzo_pending_correlations', [
       'correlation_id' => $correlationId,
     ]);
   }
 
-  public function hasPendingCorrelations(string $executionId): bool
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function hasPendingCorrelations(string $executionId): bool {
     return $this->db->exists('arazzo_pending_correlations', [
       'execution_id' => $executionId,
     ]);
   }
 
-  private function now(): int
-  {
+  /**
+   * Returns the current Unix timestamp.
+   *
+   * @return int
+   *   Current time as Unix timestamp.
+   */
+  private function now(): int {
     return (int) $this->clock->now()->format('U');
   }
+
 }

@@ -14,15 +14,17 @@ use Psr\Clock\ClockInterface;
  *
  * @internal stays out of the advertised contract; not part of the public API surface
  */
-final class DrupalPendingCorrelationRegistry implements PendingCorrelationRegistryInterface
-{
+final class DrupalPendingCorrelationRegistry implements PendingCorrelationRegistryInterface {
+
   public function __construct(
     private readonly ArazzoDatabase $db,
     private readonly ClockInterface $clock,
   ) {}
 
-  public function create(string $correlationId, string $executionId, string $stepId, string $channelPath, ?int $timeoutSeconds = NULL): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function create(string $correlationId, string $executionId, string $stepId, string $channelPath, ?int $timeoutSeconds = NULL): void {
     $this->db->insert('arazzo_pending_correlations', [
       'correlation_id' => $correlationId,
       'execution_id' => $executionId,
@@ -33,8 +35,10 @@ final class DrupalPendingCorrelationRegistry implements PendingCorrelationRegist
     ]);
   }
 
-  public function findByCorrelationId(string $correlationId): ?PendingCorrelation
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function findByCorrelationId(string $correlationId): ?PendingCorrelation {
     $row = $this->db->selectOne('arazzo_pending_correlations', [
       'correlation_id' => $correlationId,
     ]);
@@ -53,18 +57,28 @@ final class DrupalPendingCorrelationRegistry implements PendingCorrelationRegist
     );
   }
 
-  public function consume(string $correlationId): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function consume(string $correlationId): void {
     $this->db->delete('arazzo_pending_correlations', ['correlation_id' => $correlationId]);
   }
 
-  public function existsForExecution(string $executionId): bool
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function existsForExecution(string $executionId): bool {
     return $this->db->exists('arazzo_pending_correlations', ['execution_id' => $executionId]);
   }
 
-  private function now(): int
-  {
+  /**
+   * Returns the current Unix timestamp.
+   *
+   * @return int
+   *   Current time as Unix timestamp.
+   */
+  private function now(): int {
     return (int) $this->clock->now()->format('U');
   }
+
 }

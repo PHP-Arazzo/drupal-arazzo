@@ -9,16 +9,17 @@ use Alama\Arazzo\Runner\Data\ExecuteStepJob;
 use PHPArazzo\Drupal\Queue\ResumeCorrelationJob;
 use Drupal\Core\Queue\QueueInterface;
 use Psr\Log\LoggerInterface;
-use Throwable;
 
 /**
- * Drains the arazzo_async queue: unserializes job payloads written by
- * DrupalQueueDriver / DelayedJobPromoter and routes them to the AsyncRunner.
+ * Drains the arazzo_async queue.
+ *
+ * Unserializes job payloads written by DrupalQueueDriver /
+ * DelayedJobPromoter and routes them to the AsyncRunner.
  *
  * @internal module-internal worker; not a public API.
  */
-final class ArazzoQueueWorker
-{
+final class ArazzoQueueWorker {
+
   public function __construct(
     private readonly AsyncRunnerInterface $runner,
     private readonly QueueInterface $queue,
@@ -27,11 +28,14 @@ final class ArazzoQueueWorker
   ) {}
 
   /**
-   * Processes up to batchSize items. Returns the number processed.
+   * Processes up to batchSize queue items.
+   *
    * Stops early on the first failure (item released for retry).
+   *
+   * @return int
+   *   Number of items processed.
    */
-  public function process(): int
-  {
+  public function process(): int {
     $processed = 0;
 
     while ($processed < $this->batchSize) {
@@ -45,9 +49,9 @@ final class ArazzoQueueWorker
         $this->queue->deleteItem($item);
         $processed++;
       }
-      catch (Throwable $e) {
+      catch (\Throwable $e) {
         $this->queue->releaseItem($item);
-        $this->logger?->error('Arazzo queue item failed: '.$e->getMessage());
+        $this->logger?->error('Arazzo queue item failed: ' . $e->getMessage());
         break;
       }
     }
@@ -56,16 +60,19 @@ final class ArazzoQueueWorker
   }
 
   /**
-   * @param  string  $payload  PHP-serialized job written by DrupalQueueDriver
+   * Routes a serialized job payload to the AsyncRunner.
+   *
+   * @param string $payload
+   *   PHP-serialized job written by DrupalQueueDriver.
    */
-  private function handle(string $payload): void
-  {
+  private function handle(string $payload): void {
     $job = unserialize($payload);
 
     match (TRUE) {
       $job instanceof ExecuteStepJob => $this->runner->handleStep($job),
       $job instanceof ResumeCorrelationJob => $this->runner->resumeCorrelation($job->correlationId, $job->response),
-      default => throw new \UnexpectedValueException('Unknown Arazzo queue payload: '.get_debug_type($job)),
+      default => throw new \UnexpectedValueException('Unknown Arazzo queue payload: ' . get_debug_type($job)),
     };
   }
+
 }

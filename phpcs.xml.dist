@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<ruleset name="drupal-arazzo">
+  <description>Drupal coding standards for the arazzo module and library.</description>
+
+  <file>src</file>
+  <file>module/src</file>
+
+  <arg name="extensions" value="php"/>
+  <arg value="n"/>
+
+  <rule ref="Drupal"/>
+</ruleset>

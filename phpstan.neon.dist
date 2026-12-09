@@ -6,4 +6,5 @@ parameters:
         - tests
     bootstrapFiles:
         - vendor/autoload.php
+        - module/arazzo.module
     treatPhpDocTypesAsCertain: false

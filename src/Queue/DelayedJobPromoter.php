@@ -16,16 +16,24 @@ use Psr\Clock\ClockInterface;
  *
  * @internal stays out of the advertised contract; not part of the public API surface
  */
-final class DelayedJobPromoter
-{
+final class DelayedJobPromoter {
+
   public function __construct(
     private readonly ArazzoDatabase $db,
     private readonly ArazzoQueue $queue,
     private readonly ClockInterface $clock,
   ) {}
 
-  public function promote(int $limit = 100): int
-  {
+  /**
+   * Promotes due delayed jobs into the Drupal queue.
+   *
+   * @param int $limit
+   *   Maximum number of rows to promote per call.
+   *
+   * @return int
+   *   Number of jobs promoted.
+   */
+  public function promote(int $limit = 100): int {
     $now = $this->now();
     $rows = $this->db->select(
       'arazzo_delayed_jobs',
@@ -45,8 +53,14 @@ final class DelayedJobPromoter
     return $promoted;
   }
 
-  private function now(): int
-  {
+  /**
+   * Returns the current Unix timestamp.
+   *
+   * @return int
+   *   Current time as Unix timestamp.
+   */
+  private function now(): int {
     return (int) $this->clock->now()->format('U');
   }
+
 }

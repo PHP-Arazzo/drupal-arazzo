@@ -20,8 +20,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * validator config loading, severity overrides, and source resolution.
  */
 #[AsCommand(name: 'arazzo:validate', description: 'Parse and validate an Arazzo document')]
-final class ValidateCommand extends ArazzoCommand
-{
+final class ValidateCommand extends ArazzoCommand {
   use AutowireTrait;
 
   public function __construct(
@@ -30,8 +29,10 @@ final class ValidateCommand extends ArazzoCommand
     parent::__construct();
   }
 
-  protected function configure(): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  protected function configure(): void {
     $this
       ->addArgument('file', InputArgument::REQUIRED, 'Path to an Arazzo YAML/JSON document')
       ->addOption(
@@ -42,21 +43,21 @@ final class ValidateCommand extends ArazzoCommand
       )
       ->addOption(
         'disable-rule',
-        null,
+        NULL,
         InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
         'Disable one or more validator rules by code',
       )
       ->addOption(
         'enable-rule',
-        null,
+        NULL,
         InputOption::VALUE_REQUIRED | InputOption::VALUE_IS_ARRAY,
         'Enable one or more validator rules by code (overrides config)',
       )
-      ->addOption('strict', null, InputOption::VALUE_NONE, 'Enable strict validation mode')
-      ->addOption('no-strict', null, InputOption::VALUE_NONE, 'Disable strict validation mode')
+      ->addOption('strict', NULL, InputOption::VALUE_NONE, 'Enable strict validation mode')
+      ->addOption('no-strict', NULL, InputOption::VALUE_NONE, 'Disable strict validation mode')
       ->addOption(
         'conformance',
-        null,
+        NULL,
         InputOption::VALUE_NONE,
         'Enforce strict Arazzo specification conformance (reject beyond-spec extensions)',
       )
@@ -68,19 +69,25 @@ final class ValidateCommand extends ArazzoCommand
       )
       ->addOption(
         'resolve-sources',
-        null,
+        NULL,
         InputOption::VALUE_NONE,
         'Fetch and validate reachability, parseability and declared type of all source descriptions',
       );
   }
 
-  protected function execute(InputInterface $input, OutputInterface $output): int
-  {
+  /**
+   * {@inheritdoc}
+   */
+  protected function execute(InputInterface $input, OutputInterface $output): int {
     $params = ['file' => (string) $input->getArgument('file')];
-    foreach (['severity', 'disable-rule', 'enable-rule', 'strict', 'no-strict', 'conformance', 'config', 'resolve-sources'] as $option) {
+    foreach ([
+      'severity', 'disable-rule', 'enable-rule', 'strict', 'no-strict',
+      'conformance', 'config', 'resolve-sources',
+    ] as $option) {
       $this->forwardOption($input, $params, $option);
     }
 
     return $this->delegate(new CoreValidateCommand(arazzo: $this->arazzo), $params, $output);
   }
+
 }

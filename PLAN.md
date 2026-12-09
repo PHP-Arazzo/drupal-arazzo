@@ -116,13 +116,21 @@ exit 0. Full `drush` invocation deferred to kernel tests (Phase 5).
 
 ## Phase 5 — Hardening
 
-- [ ] PHPStan (mglaman/phpstan-drupal) level matching laravel-arazzo's Larastan
-      strictness; baseline policy per PHPArazzo conventions.
-- [ ] Pint/php-cs-fixer Drupal ruleset (`drupal/coder`).
-- [ ] Kernel tests: install/uninstall, cron promotion, lock expiry, state GC,
-      correlation consume.
-- [ ] README: install, config, Drush usage, port-mapping table, link to SPEC.
-- [ ] `UPGRADING.md` stub for future breaking changes.
+- [x] PHPStan level 8 + `mglaman/phpstan-drupal` across `src/`, `module/src/`,
+      `tests/` — clean, no baseline needed.
+- [x] `drupal/coder` standard via `phpcs.xml.dist` (`Drupal` ruleset on
+      `src/` + `module/src/`); all docblocks normalized, phpcbf applied.
+- [x] Integration tests (`tests/Integration/`): real sqlite
+      `Drupal\Core\Database\Connection` + `hook_schema()` tables — covers
+      DrupalDatabase CRUD/operators, state TTL + GC, lock acquire/steal/
+      release/timeout, execution lifecycle, correlation registry consume,
+      delayed-job promote, event ledger. Caught 2 real SQL bugs
+      (`condition()` arg order, `fields(['*'])`/`fetchAll()` fetch mode).
+      Full Drupal kernel tests (module install, container wiring, `drush`
+      smoke) still need a site fixture — deferred, documented in README.
+- [x] README: install (path repos), config keys, Drush usage, port-mapping
+      table, dev commands.
+- [x] `UPGRADING.md` stub with schema-change policy.
 
 ## Phase 6 — Follow-ups (tracked, not in V1)
 

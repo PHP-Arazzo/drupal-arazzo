@@ -19,8 +19,7 @@ use Symfony\Component\Console\Output\OutputInterface;
  * Delegates to the upstream `arazzo explain` Symfony command.
  */
 #[AsCommand(name: 'arazzo:explain', description: 'Dump the dependency graph / execution order of a workflow')]
-final class ExplainCommand extends ArazzoCommand
-{
+final class ExplainCommand extends ArazzoCommand {
   use AutowireTrait;
 
   public function __construct(
@@ -29,18 +28,23 @@ final class ExplainCommand extends ArazzoCommand
     parent::__construct();
   }
 
-  protected function configure(): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  protected function configure(): void {
     $this
       ->addArgument('file', InputArgument::REQUIRED, 'Path to an Arazzo YAML/JSON document')
       ->addOption('workflow', 'w', InputOption::VALUE_REQUIRED, 'workflowId (defaults to the first workflow)');
   }
 
-  protected function execute(InputInterface $input, OutputInterface $output): int
-  {
+  /**
+   * {@inheritdoc}
+   */
+  protected function execute(InputInterface $input, OutputInterface $output): int {
     $params = ['file' => (string) $input->getArgument('file')];
     $this->forwardOption($input, $params, 'workflow');
 
     return $this->delegate(new CoreExplainCommand($this->arazzo), $params, $output);
   }
+
 }

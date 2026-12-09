@@ -9,14 +9,16 @@ use PHPArazzo\Drupal\Support\Database\ArazzoDatabase;
 use Psr\Clock\ClockInterface;
 
 /**
- * DB-backed hot state store with TTL, replacing the Redis hot state store
- * used by the Laravel bridge. Rows expire via `expires_at` and are removed
- * by {@see \PHPArazzo\Drupal\Queue\GarbageCollector}.
+ * DB-backed hot state store with TTL.
+ *
+ * Replaces the Redis hot state store used by the Laravel bridge. Rows
+ * expire via `expires_at` and are removed by
+ * {@see \PHPArazzo\Drupal\Queue\GarbageCollector}.
  *
  * @internal stays out of the advertised contract; not part of the public API surface
  */
-final class DrupalStateStore implements StateStoreInterface
-{
+final class DrupalStateStore implements StateStoreInterface {
+
   public function __construct(
     private readonly ArazzoDatabase $db,
     private readonly ClockInterface $clock,
@@ -24,10 +26,9 @@ final class DrupalStateStore implements StateStoreInterface
   ) {}
 
   /**
-   * @param  array<string, mixed>  $state
+   * {@inheritdoc}
    */
-  public function save(string $executionId, array $state, ?int $ttlSeconds = NULL): void
-  {
+  public function save(string $executionId, array $state, ?int $ttlSeconds = NULL): void {
     $now = $this->now();
     $ttl = $ttlSeconds ?? $this->defaultTtlSeconds;
 
@@ -48,10 +49,9 @@ final class DrupalStateStore implements StateStoreInterface
   }
 
   /**
-   * @return array<string, mixed>|null
+   * {@inheritdoc}
    */
-  public function load(string $executionId): ?array
-  {
+  public function load(string $executionId): ?array {
     $row = $this->db->selectOne('arazzo_execution_state', ['execution_id' => $executionId]);
     if ($row === NULL) {
       return NULL;
@@ -67,21 +67,34 @@ final class DrupalStateStore implements StateStoreInterface
     return is_array($decoded) ? $decoded : NULL;
   }
 
-  public function delete(string $executionId): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function delete(string $executionId): void {
     $this->db->delete('arazzo_execution_state', ['execution_id' => $executionId]);
   }
 
   /**
-   * @param  array<string, mixed>  $state
+   * JSON-encodes a state payload for storage.
+   *
+   * @param array<string, mixed> $state
+   *   State payload.
+   *
+   * @return string
+   *   JSON-encoded state.
    */
-  private function encode(array $state): string
-  {
+  private function encode(array $state): string {
     return (string) json_encode($state);
   }
 
-  private function now(): int
-  {
+  /**
+   * Returns the current Unix timestamp.
+   *
+   * @return int
+   *   Current time as Unix timestamp.
+   */
+  private function now(): int {
     return (int) $this->clock->now()->format('U');
   }
+
 }

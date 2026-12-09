@@ -10,21 +10,25 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Ramsey\Uuid\Uuid;
 
 /**
- * {@see DefinitionStorage} backed by the arazzo_definition config entity.
+ * DefinitionStorage implementation backed by the arazzo_definition entity.
  */
-final class DrupalDefinitionStorage implements DefinitionStorage
-{
+final class DrupalDefinitionStorage implements DefinitionStorage {
+
   public function __construct(
     private readonly EntityTypeManagerInterface $entityTypeManager,
   ) {}
 
-  public function exists(string $id): bool
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function exists(string $id): bool {
     return $this->storage()->load($id) !== NULL;
   }
 
-  public function loadRawDocument(string $id): ?string
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function loadRawDocument(string $id): ?string {
     $entity = $this->storage()->load($id);
     if (!$entity instanceof ArazzoDefinition) {
       return NULL;
@@ -35,15 +39,19 @@ final class DrupalDefinitionStorage implements DefinitionStorage
     return is_string($raw) && $raw !== '' ? $raw : NULL;
   }
 
-  public function loadLabel(string $id): ?string
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function loadLabel(string $id): ?string {
     $entity = $this->storage()->load($id);
 
     return $entity instanceof ArazzoDefinition ? (string) $entity->label() : NULL;
   }
 
-  public function create(array $values): void
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function create(array $values): void {
     $entity = $this->storage()->create([
       'id' => $values['id'],
       'uuid' => Uuid::uuid4()->toString(),
@@ -56,8 +64,14 @@ final class DrupalDefinitionStorage implements DefinitionStorage
     $entity->save();
   }
 
-  private function storage(): EntityStorageInterface
-  {
+  /**
+   * Returns the arazzo_definition entity storage.
+   *
+   * @return \Drupal\Core\Entity\EntityStorageInterface
+   *   Entity storage for arazzo_definition.
+   */
+  private function storage(): EntityStorageInterface {
     return $this->entityTypeManager->getStorage('arazzo_definition');
   }
+
 }

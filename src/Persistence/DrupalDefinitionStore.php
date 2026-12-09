@@ -11,7 +11,6 @@ use Alama\Arazzo\Document\Parser\Exceptions\ParserException;
 use Alama\Arazzo\Document\Parser\Parser;
 use Alama\Arazzo\Runner\DefinitionStoreInterface;
 use Alama\Arazzo\Runtime\State\Exceptions\DefinitionHydrationException;
-use InvalidArgumentException;
 
 /**
  * Definition store backed by the arazzo_definition config entity.
@@ -22,8 +21,11 @@ use InvalidArgumentException;
  *
  * @internal stays out of the advertised contract; not part of the public API surface
  */
-final class DrupalDefinitionStore implements DefinitionStoreInterface
-{
+final class DrupalDefinitionStore implements DefinitionStoreInterface {
+
+  /**
+   * Parser used to hydrate stored raw documents.
+   */
   private readonly Parser $parser;
 
   public function __construct(
@@ -33,8 +35,10 @@ final class DrupalDefinitionStore implements DefinitionStoreInterface
     $this->parser = $parser ?? new Parser();
   }
 
-  public function find(string $definitionId): ?ArazzoDocument
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function find(string $definitionId): ?ArazzoDocument {
     $rawJson = $this->storage->loadRawDocument($definitionId);
     if ($rawJson === NULL) {
       return NULL;
@@ -56,11 +60,13 @@ final class DrupalDefinitionStore implements DefinitionStoreInterface
     }
   }
 
-  public function save(ArazzoDocument $document, ?string $definitionId = NULL): string
-  {
+  /**
+   * {@inheritdoc}
+   */
+  public function save(ArazzoDocument $document, ?string $definitionId = NULL): string {
     $raw = $document->rawRoot;
     if ($raw === NULL) {
-      throw new InvalidArgumentException('Cannot register an ArazzoDocument with no rawRoot.');
+      throw new \InvalidArgumentException('Cannot register an ArazzoDocument with no rawRoot.');
     }
 
     $identity = $document->info->title;
@@ -83,17 +89,20 @@ final class DrupalDefinitionStore implements DefinitionStoreInterface
   /**
    * Deterministic, config-entity-safe ID: lowercase hex + underscore prefix.
    */
-  private function definitionId(string $identity, string $contentHash): string
-  {
-    return 'def_'.substr(hash('sha256', $identity."\0".$contentHash), 0, 28);
+  private function definitionId(string $identity, string $contentHash): string {
+    return 'def_' . substr(hash('sha256', $identity . "\0" . $contentHash), 0, 28);
   }
 
   /**
-   * @param  array<array-key, mixed>  $decoded
+   * Normalizes a decoded JSON document to string keys.
+   *
+   * @param array<array-key, mixed> $decoded
+   *   Decoded JSON payload.
+   *
    * @return array<string, mixed>
+   *   Document with all keys cast to string.
    */
-  private function stringKeyedDocument(array $decoded): array
-  {
+  private function stringKeyedDocument(array $decoded): array {
     $document = [];
     foreach ($decoded as $key => $value) {
       $document[(string) $key] = $value;
@@ -103,21 +112,30 @@ final class DrupalDefinitionStore implements DefinitionStoreInterface
   }
 
   /**
-   * @param  array<string, mixed>  $raw
+   * Computes a stable content hash for a raw document.
+   *
+   * @param array<string, mixed> $raw
+   *   Raw document payload.
+   *
+   * @return string
+   *   SHA-256 hash of the canonicalized document.
    */
-  private function hash(array $raw): string
-  {
+  private function hash(array $raw): string {
     $canonical = json_encode($this->sortRecursive($raw));
 
     return hash('sha256', $canonical === FALSE ? '' : $canonical);
   }
 
   /**
-   * @param  array<array-key, mixed>  $data
+   * Recursively sorts array keys for canonical hashing.
+   *
+   * @param array<array-key, mixed> $data
+   *   Data to sort.
+   *
    * @return array<array-key, mixed>
+   *   Data with keys sorted at every level.
    */
-  private function sortRecursive(array $data): array
-  {
+  private function sortRecursive(array $data): array {
     ksort($data);
     foreach ($data as $key => $value) {
       if (is_array($value)) {
@@ -127,4 +145,5 @@ final class DrupalDefinitionStore implements DefinitionStoreInterface
 
     return $data;
   }
+
 }
