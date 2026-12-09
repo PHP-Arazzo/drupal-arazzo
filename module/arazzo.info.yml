@@ -1,0 +1,10 @@
+name: Arazzo
+type: module
+description: 'Durable Arazzo workflow execution for Drupal via php-arazzo core ports.'
+package: PHPArazzo
+core_version_requirement: ^11.1
+php: ^8.4
+dependencies:
+  - drupal:system
+define:
+  arazzo.schema_version: 1

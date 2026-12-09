@@ -1,0 +1,129 @@
+# drupal-arazzo — Implementation Plan
+
+Ordered tasks. Each phase ends in a verifiable state. Spec: `SPEC.md`.
+
+## Phase 0 — Scaffold
+
+- [x] `composer.json`: name `php-arazzo/drupal-arazzo`, type `library`, PHP `^8.4`,
+      deps `php-arazzo/* ^1.0@dev` (same list as laravel-arazzo) + `guzzlehttp/guzzle`,
+      `suggest` → `drupal/core: ^11.1`; `minimum-stability: dev`.
+      Autoload: `PHPArazzo\Drupal\` → `src/`; `Drupal\arazzo\` → `module/src/`.
+- [x] `module/arazzo.info.yml`: name, type `module`, core_version_requirement `^11.1`,
+      php `^8.4`, dependencies: none (zero contrib).
+- [x] `.gitignore`, `LICENSE` (MIT), `README.md` stub.
+- [x] Dev deps: `phpunit/phpunit`, `drupal/core` + `drupal/core-dev` (kernel tests),
+      `phpstan`, `mglaman/phpstan-drupal`, `drupal/coder`.
+      NOTE: `php-arazzo/*` not on Packagist — lock generated via temporary path
+      repos (`../cli`…`../sources`, monorepo sibling checkouts), repos stripped
+      from composer.json afterward (same pattern as laravel-arazzo).
+      `drupal/core-composer-scaffold` plugin disabled in allow-plugins — it
+      dumps a full Drupal root into the package otherwise.
+
+Verify: `composer validate`, `composer install` resolves all `php-arazzo/*`.
+
+## Phase 1 — Schema + module skeleton
+
+- [ ] `module/src/Install/Schema.php` or update hooks creating the six tables:
+      `arazzo_execution_state`, `arazzo_executions`, `arazzo_events`,
+      `arazzo_pending_correlations`, `arazzo_delayed_jobs`, `arazzo_locks`.
+- [ ] Config entity type `arazzo_definition` (`config/schema`, entity annotation,
+      `DocumentIdentity`, `ContentHash`, `RawDocument` fields).
+- [ ] `arazzo.services.yml` — service definitions (filled in Phase 3).
+- [ ] `arazzo.routing.yml` placeholder (empty until V2 endpoints).
+- [ ] `hook_install`/`hook_uninstall`: create/drop tables, delete config entities.
+
+Verify: `drush en arazzo` on a D11.1 test site → tables + config entity type exist;
+`drush pmu arazzo` clean.
+
+## Phase 2 — Library adapters (unit-testable)
+
+Each adapter behind a small internal wrapper contract so tests need no Drupal
+bootstrap. Namespace `PHPArazzo\Drupal\`.
+
+- [ ] `Persistence/DrupalDefinitionStore.php` — implements
+      `Alama\Arazzo\Runner\DefinitionStoreInterface`; reads/writes
+      `arazzo_definition` config entities; content-hash dedupe like Laravel's.
+- [ ] `Persistence/DrupalExecutionStore.php` — implements
+      `Alama\Arazzo\Runner\ExecutionStoreInterface` (state + registry +
+      correlations + event ledger in one class, mirroring Laravel's composite).
+- [ ] `Persistence/DrupalStateStore.php` — implements
+      `Alama\Arazzo\Runtime\State\Interfaces\StateStoreInterface`;
+      TTL via `expires_at`, default 86400s.
+- [ ] `Persistence/DrupalPendingCorrelationRegistry.php` — implements
+      `Alama\Arazzo\Contracts\Interfaces\PendingCorrelationRegistryInterface`
+      (cheap; same table, keeps webhook path ready for V2).
+- [ ] `Queue/DrupalQueueDriver.php` — implements `QueueDriverInterface`;
+      `delaySeconds > 0` → `arazzo_delayed_jobs` row; `0` → Drupal queue
+      `arazzo_async` directly.
+- [ ] `Queue/DelayedJobPromoter.php` — cron logic: due rows → queue, delete.
+- [ ] `Lock/DrupalLockManager.php` — implements `LockStrategyInterface` +
+      `LockManagerInterface`; lease via `arazzo_locks` (`owner_token` random,
+      `expires_at`); `acquire` blocks up to 5s like Laravel adapter.
+- [ ] `State/` GC + lock sweeper (cron-callable classes).
+- [ ] `Support/DatabaseConnection`, `Support/QueueApi`, `Support/Time` —
+      thin wrappers = the injectable seams for unit tests.
+
+Verify: `vendor/bin/phpunit` — unit tests per adapter against sqlite/in-memory
+fakes of the wrappers.
+
+## Phase 3 — Wiring
+
+- [ ] `module/src/` service glue: `ArazzoServiceProvider`-equivalent —
+      Drupal doesn't have providers; wire in `arazzo.services.yml` + a
+      `Drupal\arazzo\ArazzoFactory` factory class building
+      `Alama\Arazzo\ArazzoFactory` with `TransportContext` (Guzzle PSR-18 +
+      PSR-17 factories).
+- [ ] Bindings: `DefinitionStoreInterface`, `ExecutionStoreInterface`,
+      `StateStoreInterface`, `QueueDriverInterface`, `LockStrategyInterface`,
+      `LockManagerInterface`, PSR-14 `EventDispatcherInterface` →
+      `event_dispatcher` service, PSR-17/18 → Guzzle.
+- [ ] `arazzo.runner` service → `AsyncRunner` configured via `with*` methods.
+- [ ] `arazzo.cron` subscriber or `hook_cron` → promoter + queue worker + GC.
+
+Verify: kernel test — container resolves all ports; `AsyncRunner` round-trip
+persists state across "requests" (simulate by reloading container).
+
+## Phase 4 — Drush CLI
+
+- [ ] `module/src/Commands/` (Drush 13 annotated commands or `drush.services.yml`
+      depending on Drush version on target sites — decide at implementation;
+      Drush 13+ uses attributes).
+- [ ] Commands delegate to `CliRunner` + `DocumentLoader` + renderers:
+      `arazzo:run`, `arazzo:validate`, `arazzo:list-workflows`,
+      `arazzo:explain`, `arazzo:render` (markdown|mermaid).
+- [ ] Input parsing parity with core CLI flags (`--workflow`, `--input` JSON,
+      `--format`).
+
+Verify: `drush arazzo:validate` + `arazzo:list-workflows` against a conformance
+fixture; `arazzo:run` executes a simple HTTP workflow end-to-end on test site.
+
+## Phase 5 — Hardening
+
+- [ ] PHPStan (mglaman/phpstan-drupal) level matching laravel-arazzo's Larastan
+      strictness; baseline policy per PHPArazzo conventions.
+- [ ] Pint/php-cs-fixer Drupal ruleset (`drupal/coder`).
+- [ ] Kernel tests: install/uninstall, cron promotion, lock expiry, state GC,
+      correlation consume.
+- [ ] README: install, config, Drush usage, port-mapping table, link to SPEC.
+- [ ] `UPGRADING.md` stub for future breaking changes.
+
+## Phase 6 — Follow-ups (tracked, not in V1)
+
+- [ ] Artisan command parity in `laravel-arazzo` (`arazzo:run` etc.) — separate
+      repo task.
+- [ ] Webhook resume endpoint + `PendingCorrelationRegistry` consumer route.
+- [ ] Visual builder / AI generation ports.
+- [ ] Optional Redis state-store swap behind `StateStoreInterface`.
+
+## Open implementation notes
+
+- `StateStoreInterface` and `WorkflowStateRepositoryInterface` are marked
+  `@internal` in core — usable (Laravel bridge does) but not advertised API;
+  isolate usage so upstream changes are a one-file fix.
+- `LockManagerInterface extends LockStrategyInterface` — one adapter class
+  implements both; bind both service IDs to it.
+- `CliRunner` constructor needs `protocolExecutors` array — resolve executors
+  from the same plugin discovery the factory uses (or reuse
+  `ArazzoFactory`'s bindings via a small accessor; verify at implementation).
+- Drush command class style depends on Drush major version shipped by target
+  sites — pin expectation in README (`drush ^13`).

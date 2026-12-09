@@ -1,0 +1,8 @@
+/vendor/
+.phpunit.result.cache
+.phpunit.cache/
+/build/
+*.cache
+.phpcs-cache
+.phpstan-cache/
+.phpmd.cache

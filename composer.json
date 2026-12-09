@@ -1,0 +1,73 @@
+{
+    "name": "php-arazzo/drupal-arazzo",
+    "version": "0.1.0-alpha.1",
+    "description": "Drupal bridge for php-arazzo core: port adapters, durable AsyncRunner stores, queue driver, locks, Drush CLI.",
+    "keywords": [
+        "php-arazzo",
+        "drupal",
+        "arazzo",
+        "openapi",
+        "workflow"
+    ],
+    "license": "MIT",
+    "authors": [
+        {
+            "name": "Mohammed Alama",
+            "email": "mohammedalama96@icloud.com",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "php-arazzo/arazzo-cli": "^1.0@dev",
+        "php-arazzo/arazzo-contracts": "^1.0@dev",
+        "php-arazzo/arazzo-core": "^1.0@dev",
+        "php-arazzo/arazzo-document": "^1.0@dev",
+        "php-arazzo/arazzo-engine": "^1.0@dev",
+        "php-arazzo/arazzo-expression": "^1.0@dev",
+        "php-arazzo/arazzo-protocol-http": "^1.0@dev",
+        "php-arazzo/arazzo-protocol-rpc": "^1.0@dev",
+        "php-arazzo/arazzo-protocol-soap": "^1.0@dev",
+        "php-arazzo/arazzo-runner": "^1.0@dev",
+        "php-arazzo/arazzo-sources": "^1.0@dev",
+        "guzzlehttp/guzzle": "^7.8||^8.0"
+    },
+    "require-dev": {
+        "drupal/coder": "^8.3",
+        "drupal/core": "^11.1",
+        "drupal/core-dev": "^11.1",
+        "mglaman/phpstan-drupal": "^2.2",
+        "phpmd/phpmd": "^3.0",
+        "phpstan/phpstan": "^2.0",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpunit/phpunit": "^11.0 || ^12.0"
+    },
+    "suggest": {
+        "drupal/core": "^11.1 \u2014 required at runtime by the arazzo module",
+        "drush/drush": "^13 \u2014 required for arazzo:* Drush commands"
+    },
+    "autoload": {
+        "psr-4": {
+            "PHPArazzo\\Drupal\\": "src/",
+            "Drupal\\arazzo\\": "module/src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "PHPArazzo\\Drupal\\Tests\\": "tests/"
+        }
+    },
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "dealerdirect/phpcodesniffer-composer-installer": true,
+            "phpstan/extension-installer": true,
+            "symfony/runtime": true,
+            "php-tuf/composer-stager": true,
+            "drupal/core-composer-scaffold": false
+        }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}
