@@ -1,0 +1,3 @@
+state_ttl: 86400
+delayed_job_batch_size: 100
+cron_batch_size: 25

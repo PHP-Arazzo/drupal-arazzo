@@ -275,3 +275,25 @@ function arazzo_schema(): array {
 
   return $schema;
 }
+
+/**
+ * Implements hook_cron().
+ *
+ * 1. Promote due delayed jobs into the Drupal queue.
+ * 2. Drain the arazzo_async queue through the AsyncRunner.
+ * 3. Garbage-collect expired state, locks, and correlations.
+ */
+function arazzo_cron(): void {
+  $container = \Drupal::getContainer();
+  $settings = \Drupal::config('arazzo.settings');
+
+  $container->get('arazzo.delayed_job_promoter')
+    ->promote((int) ($settings->get('delayed_job_batch_size') ?: 100));
+
+  $container->get('arazzo.queue_worker')->process();
+
+  $collector = $container->get('arazzo.garbage_collector');
+  $collector->collectExpiredState();
+  $collector->collectExpiredLocks();
+  $collector->collectExpiredCorrelations();
+}

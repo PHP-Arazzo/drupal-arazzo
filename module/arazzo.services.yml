@@ -1,3 +1,121 @@
 services:
-  # Port bindings and the Arazzo factory are registered in Phase 3 of PLAN.md.
-  # Keep this file present so the module's service container extension loads.
+  # --- Infrastructure seams (Drupal-coupled, thin) ---
+  arazzo.database:
+    class: PHPArazzo\Drupal\Support\Database\DrupalDatabase
+    arguments: ['@database']
+
+  arazzo.clock:
+    class: PHPArazzo\Drupal\Support\Clock\DrupalClock
+    arguments: ['@datetime.time']
+
+  arazzo.queue:
+    class: PHPArazzo\Drupal\Support\Queue\DrupalQueue
+    arguments: ['@queue']
+
+  # --- HTTP transport (PSR-17/18, Guzzle ships in Drupal core) ---
+  arazzo.http_client:
+    class: GuzzleHttp\Client
+
+  arazzo.request_factory:
+    class: GuzzleHttp\Psr7\HttpFactory
+
+  arazzo.stream_factory:
+    class: GuzzleHttp\Psr7\HttpFactory
+
+  arazzo.uri_factory:
+    class: GuzzleHttp\Psr7\HttpFactory
+
+  # --- Persistence ports ---
+  arazzo.definition_storage:
+    class: PHPArazzo\Drupal\Persistence\DrupalDefinitionStorage
+    arguments: ['@entity_type.manager']
+
+  arazzo.definition_store:
+    class: PHPArazzo\Drupal\Persistence\DrupalDefinitionStore
+    arguments: ['@arazzo.definition_storage']
+
+  arazzo.state_store:
+    class: PHPArazzo\Drupal\Persistence\DrupalStateStore
+    factory: ['Drupal\arazzo\Arazzo\ArazzoWiring', 'stateStore']
+    arguments: ['@arazzo.database', '@arazzo.clock', '@config.factory']
+
+  arazzo.execution_store:
+    class: PHPArazzo\Drupal\Persistence\DrupalExecutionStore
+    factory: ['Drupal\arazzo\Arazzo\ArazzoWiring', 'executionStore']
+    arguments: ['@arazzo.database', '@arazzo.clock', '@config.factory']
+
+  arazzo.pending_correlation_registry:
+    class: PHPArazzo\Drupal\Persistence\DrupalPendingCorrelationRegistry
+    arguments: ['@arazzo.database', '@arazzo.clock']
+
+  arazzo.event_ledger:
+    class: PHPArazzo\Drupal\Persistence\DrupalEventLedger
+    arguments: ['@arazzo.database', '@arazzo.clock', '@logger.channel.arazzo']
+
+  # --- Execution ports ---
+  arazzo.queue_driver:
+    class: PHPArazzo\Drupal\Queue\DrupalQueueDriver
+    arguments: ['@arazzo.database', '@arazzo.queue', '@arazzo.clock', 'arazzo_async']
+
+  arazzo.lock_manager:
+    class: PHPArazzo\Drupal\Lock\DrupalLockManager
+    arguments: ['@arazzo.database', '@arazzo.clock']
+
+  # --- Composition root ---
+  arazzo.factory:
+    class: Alama\Arazzo\ArazzoFactory
+    factory: ['Drupal\arazzo\Arazzo\ArazzoWiring', 'arazzoFactory']
+    arguments:
+      - '@arazzo.http_client'
+      - '@arazzo.request_factory'
+      - '@arazzo.stream_factory'
+      - '@arazzo.uri_factory'
+      - '@arazzo.pending_correlation_registry'
+
+  arazzo.runner:
+    class: Alama\Arazzo\Runner\AsyncRunner
+    factory: ['Drupal\arazzo\Arazzo\ArazzoWiring', 'asyncRunner']
+    arguments:
+      - '@arazzo.factory'
+      - '@arazzo.execution_store'
+      - '@arazzo.definition_store'
+      - '@arazzo.queue_driver'
+      - '@arazzo.lock_manager'
+      - '@event_dispatcher'
+
+  # --- Cron workers ---
+  arazzo.delayed_job_promoter:
+    class: PHPArazzo\Drupal\Queue\DelayedJobPromoter
+    arguments: ['@arazzo.database', '@arazzo.queue', '@arazzo.clock']
+
+  arazzo.garbage_collector:
+    class: PHPArazzo\Drupal\Queue\GarbageCollector
+    arguments: ['@arazzo.database', '@arazzo.clock']
+
+  arazzo.queue_worker:
+    class: Drupal\arazzo\Queue\ArazzoQueueWorker
+    factory: ['Drupal\arazzo\Arazzo\ArazzoWiring', 'queueWorker']
+    arguments:
+      - '@arazzo.runner'
+      - '@queue'
+      - '@config.factory'
+
+  logger.channel.arazzo:
+    parent: logger.channel_base
+    arguments: ['arazzo']
+
+  # --- Port aliases (Arazzo contract seams) ---
+  Alama\Arazzo\Runner\ExecutionStoreInterface:
+    alias: arazzo.execution_store
+  Alama\Arazzo\Runner\DefinitionStoreInterface:
+    alias: arazzo.definition_store
+  Alama\Arazzo\Runtime\State\Interfaces\StateStoreInterface:
+    alias: arazzo.state_store
+  Alama\Arazzo\Contracts\Interfaces\QueueDriverInterface:
+    alias: arazzo.queue_driver
+  Alama\Arazzo\Contracts\Interfaces\LockManagerInterface:
+    alias: arazzo.lock_manager
+  Alama\Arazzo\Contracts\Interfaces\LockStrategyInterface:
+    alias: arazzo.lock_manager
+  Alama\Arazzo\Contracts\Interfaces\PendingCorrelationRegistryInterface:
+    alias: arazzo.pending_correlation_registry

@@ -76,17 +76,19 @@ level 8 clean.
 
 ## Phase 3 — Wiring
 
-- [ ] `module/src/` service glue: `ArazzoServiceProvider`-equivalent —
-      Drupal doesn't have providers; wire in `arazzo.services.yml` + a
-      `Drupal\arazzo\ArazzoFactory` factory class building
-      `Alama\Arazzo\ArazzoFactory` with `TransportContext` (Guzzle PSR-18 +
-      PSR-17 factories).
-- [ ] Bindings: `DefinitionStoreInterface`, `ExecutionStoreInterface`,
+- [x] `module/src/` service glue: `ArazzoWiring` (static factories) +
+      `arazzo.services.yml` — Drupal doesn't have providers; `ArazzoWiring`
+      builds `Alama\Arazzo\ArazzoFactory` with `TransportContext`
+      (Guzzle PSR-18 + PSR-17 factories via `GuzzleHttp\Psr7\HttpFactory`).
+- [x] Bindings: `DefinitionStoreInterface`, `ExecutionStoreInterface`,
       `StateStoreInterface`, `QueueDriverInterface`, `LockStrategyInterface`,
       `LockManagerInterface`, PSR-14 `EventDispatcherInterface` →
-      `event_dispatcher` service, PSR-17/18 → Guzzle.
-- [ ] `arazzo.runner` service → `AsyncRunner` configured via `with*` methods.
-- [ ] `arazzo.cron` subscriber or `hook_cron` → promoter + queue worker + GC.
+      `event_dispatcher` service, PSR-17/18 → Guzzle. All contract interfaces
+      get aliases so consumers inject ports, not implementations.
+- [x] `arazzo.runner` service → `AsyncRunner` via `with*` fluent setters.
+- [x] `hook_cron` → promote due delayed jobs → process `arazzo_async` queue
+      (`ArazzoQueueWorker`) → GC expired state/locks/correlations.
+      `state_ttl` config-aware in store factories.
 
 Verify: kernel test — container resolves all ports; `AsyncRunner` round-trip
 persists state across "requests" (simulate by reloading container).
