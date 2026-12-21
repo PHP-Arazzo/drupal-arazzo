@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout drupal-arazzo
+        uses: actions/checkout@v4
+
+      - name: Checkout php-arazzo core (pre-Packagist)
+        uses: actions/checkout@v4
+        with:
+          repository: PHP-Arazzo/php-arazzo
+          path: ../php-arazzo
+
+      - name: Setup PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo, pdo_sqlite, gd, xml, json
+          tools: composer:v2
+
+      - name: Link local php-arazzo path repository (pre-Packagist)
+        run: composer config repositories.php-arazzo '{"type":"path","url":"../php-arazzo/packages/*","options":{"symlink":true}}'
+
+      - name: Install dependencies
+        run: composer update --no-interaction --prefer-dist
+
+      - name: Run PHPStan
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=512M
+
+      - name: Run Drupal Coding Standards
+        run: vendor/bin/phpcs
+
+      - name: Run PHPUnit
+        run: vendor/bin/phpunit

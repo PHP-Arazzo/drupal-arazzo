@@ -1,6 +1,6 @@
 {
     "name": "php-arazzo/drupal-arazzo",
-    "version": "0.1.0-alpha.1",
+    "version": "1.0.0-alpha.1",
     "description": "Drupal bridge for php-arazzo core: port adapters, durable AsyncRunner stores, queue driver, locks, Drush CLI.",
     "keywords": [
         "php-arazzo",
@@ -66,7 +66,9 @@
             "phpstan/extension-installer": true,
             "symfony/runtime": true,
             "php-tuf/composer-stager": true,
-            "drupal/core-composer-scaffold": false
+            "drupal/core-composer-scaffold": false,
+            "php-http/discovery": true,
+            "tbachert/spi": true
         }
     },
     "minimum-stability": "dev",
